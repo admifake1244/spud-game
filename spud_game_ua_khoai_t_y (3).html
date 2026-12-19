@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spud Game - Đua Khoai Tây</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js for sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top, #fef3c7, #fde68a 40%, #f59e0b 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        h1, h2, h3, .font-fun {
+            font-family: 'Fredoka', sans-serif;
+        }
+        /* Hiệu ứng nút bấm kiểu game 3D */
+        .btn-game {
+            transition: all 0.12s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+        }
+        .btn-game:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 rgba(0, 0, 0, 0.25);
+        }
+        .btn-game:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+        }
+        /* Hiệu ứng nảy cho nhân vật khoai tây */
+        @keyframes spudBounce {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-8px) scale(1.06); }
+        }
+        .spud-active {
+            animation: spudBounce 0.9s infinite ease-in-out;
+        }
+        /* Hiệu ứng trượt ngã / rung lắc */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px) rotate(-5deg); }
+            40% { transform: translateX(8px) rotate(5deg); }
+            60% { transform: translateX(-6px) rotate(-3deg); }
+            80% { transform: translateX(6px) rotate(3deg); }
+        }
+        .animate-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+        /* Hiệu ứng rơi xuống đáy khi trả lời sai / trúng VQTT */
+        @keyframes fallDown {
+            0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+            25% { transform: translateY(-20px) rotate(-15deg) scale(1.1); opacity: 1; }
+            100% { transform: translateY(90px) rotate(180deg) scale(0.4); opacity: 0; }
+        }
+        .animate-fall-down {
+            animation: fallDown 0.85s ease-in forwards;
+        }
+        /* Hiệu ứng nhân vật tiến lên nhảy vọt */
+        @keyframes hopForward {
+            0% { transform: translateY(0) scale(1); }
+            40% { transform: translateY(-24px) scale(1.25); }
+            70% { transform: translateY(4px) scale(0.92); }
+            100% { transform: translateY(0) scale(1); }
+        }
+        .animate-hop {
+            animation: hopForward 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        /* Hiệu ứng nhân vật nhảy lùi ngược lại */
+        @keyframes hopBackward {
+            0% { transform: translateY(0) translateX(0) scale(1) rotate(0deg); }
+            40% { transform: translateY(-22px) translateX(-10px) scale(1.15) rotate(-12deg); }
+            70% { transform: translateY(4px) translateX(4px) scale(0.92) rotate(5deg); }
+            100% { transform: translateY(0) translateX(0) scale(1) rotate(0deg); }
+        }
+        .animate-hop-back {
+            animation: hopBackward 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        /* Hiệu ứng nổ Power-Up */
+        @keyframes powerBurst {
+            0% { transform: scale(0.5); opacity: 0; }
+            40% { transform: scale(1.3); opacity: 1; }
+            100% { transform: scale(1.8) translateY(-40px); opacity: 0; }
+        }
+        .animate-power-burst {
+            animation: powerBurst 0.9s ease-out forwards;
+        }
+        /* Hiệu ứng ô đỏ nhấp nháy */
+        @keyframes dangerPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+        }
+        .tile-red {
+            background: linear-gradient(135deg, #ef4444, #b91c1c) !important;
+            color: white !important;
+            border-color: #7f1d1d !important;
+            animation: dangerPulse 1.8s infinite;
+        }
+        .tile-power {
+            background: linear-gradient(135deg, #a855f7, #7e22ce) !important;
+            color: white !important;
+            border-color: #581c87 !important;
+        }
+        .tile-finish {
+            background: repeating-conic-gradient(#1f2937 0% 25%, #f9fafb 0% 50%) 50% / 14px 14px !important;
+            border-color: #111827 !important;
+        }
+        /* Tùy chỉnh thanh cuộn */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #fef3c7;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d97706;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="p-2 sm:p-4 text-slate-800">
+
+    <!-- Container chính -->
+    <div id="app" class="max-w-7xl mx-auto">
+
+        <!-- Header -->
+        <header class="flex flex-wrap items-center justify-between gap-3 bg-white/90 backdrop-blur-md p-3 sm:p-4 rounded-3xl shadow-xl border-4 border-amber-500 mb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 bg-amber-400 rounded-2xl flex items-center justify-center text-3xl shadow-inner border-2 border-amber-600">
+                    🥔
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-amber-700 leading-none">SPUD GAME</h1>
+                    <p class="text-xs sm:text-sm font-semibold text-amber-600">Đua Khoai Tây • Né Ô Đỏ • Power-Up Hỗn Loạn</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btn-sound" onclick="toggleSound()" class="btn-game bg-emerald-500 text-white font-bold px-3 py-2 rounded-xl text-sm flex items-center gap-1 border-2 border-emerald-700">
+                    <span id="sound-icon">🔊</span> <span class="hidden sm:inline">Âm thanh</span>
+                </button>
+                <button onclick="openQuestionEditor()" class="btn-game bg-blue-500 text-white font-bold px-3 py-2 rounded-xl text-sm flex items-center gap-1 border-2 border-blue-700">
+                    📝 <span class="hidden sm:inline">Quản lý câu hỏi</span>
+                </button>
+                <button id="btn-back-setup" onclick="confirmBackToSetup()" class="hidden btn-game bg-amber-500 text-white font-bold px-3 py-2 rounded-xl text-sm flex items-center gap-1 border-2 border-amber-700">
+                    ⚙️ <span class="hidden sm:inline">Cài đặt</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- MÀN HÌNH 1: CÀI ĐẶT TRÒ CHƠI (SETUP) -->
+        <section id="screen-setup" class="bg-white/95 rounded-3xl shadow-2xl border-4 border-amber-500 p-4 sm:p-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                
+                <!-- Cột trái: Số đội & Tùy chỉnh nhân vật -->
+                <div class="space-y-4">
+                    <h2 class="text-2xl font-bold text-amber-700 flex items-center gap-2">
+                        <span>👥</span> 1. Chọn số đội & Khoai Tây
+                    </h2>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button onclick="setTeamCount(1)" data-team-btn="1" class="team-count-btn btn-game py-3 rounded-2xl font-bold text-lg border-2 border-amber-600 bg-amber-100 text-amber-800">1 Đội</button>
+                        <button onclick="setTeamCount(2)" data-team-btn="2" class="team-count-btn btn-game py-3 rounded-2xl font-bold text-lg border-2 border-amber-600 bg-amber-400 text-white">2 Đội</button>
+                        <button onclick="setTeamCount(3)" data-team-btn="3" class="team-count-btn btn-game py-3 rounded-2xl font-bold text-lg border-2 border-amber-600 bg-amber-100 text-amber-800">3 Đội</button>
+                        <button onclick="setTeamCount(4)" data-team-btn="4" class="team-count-btn btn-game py-3 rounded-2xl font-bold text-lg border-2 border-amber-600 bg-amber-100 text-amber-800">4 Đội</button>
+                    </div>
+                    <p id="team-question-info" class="text-sm font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-center">
+                        2 đội • Mỗi đội 10 câu (Tổng cộng 20 câu hỏi)
+                    </p>
+                    <div class="flex items-center justify-between gap-3 bg-amber-50 border border-amber-300 rounded-xl p-2.5">
+                        <span class="text-sm font-bold text-amber-800">Số câu hỏi mỗi đội:</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="adjustQuestionPerTeam(-1)" class="btn-game w-9 h-9 bg-amber-200 hover:bg-amber-300 text-amber-900 font-bold text-lg rounded-lg border-2 border-amber-500 flex items-center justify-center">−</button>
+                            <input id="opt-q-per-team" type="number" min="1" max="20" value="10" onchange="updateQuestionCountInfo()"
+                                class="w-16 bg-white border-2 border-amber-400 rounded-lg px-2 py-1 font-bold text-center text-amber-900">
+                            <button type="button" onclick="adjustQuestionPerTeam(1)" class="btn-game w-9 h-9 bg-amber-200 hover:bg-amber-300 text-amber-900 font-bold text-lg rounded-lg border-2 border-amber-500 flex items-center justify-center">+</button>
+                        </div>
+                    </div>
+
+                    <!-- Danh sách tùy chỉnh từng đội -->
+                    <div id="teams-setup-list" class="space-y-3">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+
+                <!-- Cột phải: Luật chơi Power-Up & Ô đỏ -->
+                <div class="space-y-4 flex flex-col justify-between">
+                    <div class="space-y-4">
+                        <h2 class="text-2xl font-bold text-amber-700 flex items-center gap-2">
+                            <span>⚡</span> 2. Tùy chỉnh cơ chế
+                        </h2>
+
+                        <div class="bg-purple-50 border-2 border-purple-200 rounded-2xl p-4 space-y-3">
+                            <label class="flex items-center justify-between cursor-pointer">
+                                <span class="font-bold text-purple-900">Bật Power-Up (Vật phẩm)</span>
+                                <input id="opt-powerup" type="checkbox" checked class="w-6 h-6 accent-purple-600 rounded">
+                            </label>
+                            <div class="pt-2 border-t border-purple-200">
+                                <p class="text-sm font-bold text-purple-800 mb-2">Cách nhận Power-Up:</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <label class="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-purple-300 cursor-pointer text-sm font-semibold">
+                                        <input type="radio" name="powerup-mode" value="free" checked class="accent-purple-600">
+                                        <span>Nhận ngay (Không cần trả lời)</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-purple-300 cursor-pointer text-sm font-semibold">
+                                        <input type="radio" name="powerup-mode" value="quiz" class="accent-purple-600">
+                                        <span>Trả lời đúng để nhận</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-red-50 border-2 border-red-200 rounded-2xl p-4 space-y-3">
+                            <label class="flex items-center justify-between cursor-pointer">
+                                <div>
+                                    <span class="font-bold text-red-900 block">Bật Ô Đỏ & Vòng Quay Tử Thần</span>
+                                    <span class="text-xs text-red-700">Đáp vào ô đỏ sẽ phải quay Wheel of Doom!</span>
+                                </div>
+                                <input id="opt-redtiles" type="checkbox" checked class="w-6 h-6 accent-red-600 rounded">
+                            </label>
+                            <div class="flex items-center justify-between gap-2 pt-2 border-t border-red-200">
+                                <span class="text-sm font-bold text-red-800">Số ô đỏ mỗi đường đua:</span>
+                                <select id="opt-redcount" class="bg-white border border-red-300 rounded-xl px-3 py-1.5 font-bold text-red-700">
+                                    <option value="1">1 ô (Nhẹ nhàng)</option>
+                                    <option value="2" selected>2 ô (Vui nhộn)</option>
+                                    <option value="3">3 ô (Hỗn loạn)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+                            <div>
+                                <p class="font-bold text-blue-900">Kho câu hỏi hiện có: <span id="setup-q-count" class="text-blue-600">40</span> câu</p>
+                                <p class="text-xs text-blue-700">Nếu chưa đủ, game sẽ tự động lặp ngẫu nhiên câu hỏi có sẵn.</p>
+                            </div>
+                            <button onclick="openQuestionEditor()" class="btn-game bg-blue-500 text-white font-bold px-3 py-2 rounded-xl text-sm border-2 border-blue-700 whitespace-nowrap">
+                                Sửa câu hỏi
+                            </button>
+                        </div>
+                    </div>
+
+                    <button onclick="startGame()" class="btn-game w-full bg-gradient-to-r from-green-500 to-emerald-600 text-white font-fun font-bold text-2xl py-4 rounded-2xl border-4 border-emerald-800 shadow-lg mt-4">
+                        🚀 BẮT ĐẦU ĐUA NGAY!
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- MÀN HÌNH 2: BÀN CHƠI CHÍNH (GAME BOARD) -->
+        <section id="screen-game" class="hidden space-y-4">
+            
+            <!-- Thanh trạng thái lượt chơi -->
+            <div class="bg-white/95 rounded-3xl shadow-xl border-4 border-amber-500 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div id="turn-badge" class="w-12 h-12 rounded-2xl flex items-center justify-center text-3xl border-2 shadow-inner">
+                        🥔
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Lượt hiện tại</p>
+                        <h2 id="turn-team-name" class="text-xl sm:text-2xl font-bold leading-tight">Đội 1</h2>
+                    </div>
+                </div>
+
+                <!-- Khu vực hành động trung tâm -->
+                <div class="flex flex-wrap items-center gap-2 justify-center">
+                    <button id="btn-roll" onclick="takeTurnAction()" class="btn-game bg-gradient-to-r from-amber-500 to-orange-500 text-white font-fun font-bold text-lg sm:text-xl px-6 py-3 rounded-2xl border-2 border-orange-700 flex items-center gap-2">
+                        🎲 Trả lời câu hỏi để tiến bước!
+                    </button>
+                </div>
+
+                <div class="text-right hidden sm:block">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Tiến độ câu hỏi</p>
+                    <p id="question-progress" class="text-lg font-bold text-amber-700">0/20 câu ♾️</p>
+                </div>
+            </div>
+
+            <!-- Đường đua các đội -->
+            <div id="race-tracks" class="space-y-3">
+                <!-- Rendered by JS -->
+            </div>
+
+            <!-- Thanh Power-up & Nhật ký -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div class="lg:col-span-2 bg-white/95 rounded-3xl shadow-xl border-4 border-purple-400 p-4">
+                    <h3 class="font-bold text-purple-800 text-lg mb-2 flex items-center gap-2">
+                        <span>🎒</span> Kho Power-Up của các đội (Bấm để dùng trong lượt của mình)
+                    </h3>
+                    <div id="team-inventories" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+                <div class="bg-white/95 rounded-3xl shadow-xl border-4 border-amber-400 p-4">
+                    <h3 class="font-bold text-amber-800 text-lg mb-2 flex items-center gap-2">
+                        <span>📜</span> Nhật ký đường đua
+                    </h3>
+                    <div id="game-log" class="h-36 overflow-y-auto space-y-1.5 text-sm pr-1">
+                        <!-- Log messages -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- MODAL 1: CÂU HỎI TRẮC NGHIỆM -->
+    <div id="modal-question" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-40 flex items-center justify-center p-3">
+        <div class="bg-white w-full max-w-2xl rounded-3xl border-4 border-blue-500 shadow-2xl overflow-hidden">
+            <div id="q-modal-header" class="bg-blue-500 text-white p-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span id="q-modal-badge" class="text-2xl">❓</span>
+                    <div>
+                        <p id="q-modal-subtitle" class="text-xs font-bold uppercase tracking-wider text-blue-100">Câu hỏi lượt chơi</p>
+                        <h3 id="q-modal-title" class="text-xl font-bold">Đội 1 trả lời</h3>
+                    </div>
+                </div>
+                <span id="q-modal-index" class="bg-white/20 px-3 py-1 rounded-full text-sm font-bold">Câu 1</span>
+            </div>
+            <div class="p-5 sm:p-6">
+                <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-5 mb-5 text-center">
+                    <p id="q-text" class="text-xl sm:text-2xl font-bold text-slate-800">Câu hỏi ở đây?</p>
+                </div>
+                <!-- Lưới 4 đáp án A C / B D theo mẫu -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button onclick="submitAnswer(0)" id="ans-btn-0" class="btn-game bg-amber-100 hover:bg-amber-200 text-slate-800 border-2 border-amber-400 rounded-2xl p-4 text-left font-bold text-lg flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">A</span>
+                        <span id="ans-text-0">Ans 1</span>
+                    </button>
+                    <button onclick="submitAnswer(2)" id="ans-btn-2" class="btn-game bg-emerald-100 hover:bg-emerald-200 text-slate-800 border-2 border-emerald-400 rounded-2xl p-4 text-left font-bold text-lg flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">C</span>
+                        <span id="ans-text-2">Ans 3</span>
+                    </button>
+                    <button onclick="submitAnswer(1)" id="ans-btn-1" class="btn-game bg-sky-100 hover:bg-sky-200 text-slate-800 border-2 border-sky-400 rounded-2xl p-4 text-left font-bold text-lg flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0">B</span>
+                        <span id="ans-text-1">Ans 2</span>
+                    </button>
+                    <button onclick="submitAnswer(3)" id="ans-btn-3" class="btn-game bg-rose-100 hover:bg-rose-200 text-slate-800 border-2 border-rose-400 rounded-2xl p-4 text-left font-bold text-lg flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">D</span>
+                        <span id="ans-text-3">Ans 4</span>
+                    </button>
+                </div>
+                <div id="q-feedback" class="hidden mt-4 p-3 rounded-2xl text-center font-bold text-lg"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: VÒNG QUAY TỬ THẦN (WHEEL OF DOOM) -->
+    <div id="modal-wheel" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+        <div class="bg-slate-900 text-white w-full max-w-md rounded-3xl border-4 border-red-500 shadow-2xl p-5 text-center">
+            <h3 class="text-2xl sm:text-3xl font-fun font-bold text-red-400 mb-1">💀 VÒNG QUAY TỬ THẦN</h3>
+            <p id="wheel-team-desc" class="text-sm text-slate-300 mb-4">Đội 1 đã đáp trúng Ô ĐỎ!</p>
+            
+            <div class="relative w-72 h-72 mx-auto mb-4 flex items-center justify-center">
+                <!-- Kim chỉ -->
+                <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-10 text-3xl drop-shadow-lg">🔻</div>
+                <canvas id="wheel-canvas" width="280" height="280" class="rounded-full border-4 border-amber-400 shadow-2xl"></canvas>
+            </div>
+
+            <div id="wheel-result-text" class="min-h-[3.5rem] flex items-center justify-center font-bold text-lg text-amber-300 mb-4">
+                Sẵn sàng quay số phận...
+            </div>
+
+            <div class="space-y-2">
+                <button id="btn-spin-wheel" onclick="spinWheel()" class="btn-game w-full bg-gradient-to-r from-red-500 to-rose-600 text-white font-fun font-bold text-xl py-3 rounded-2xl border-2 border-red-800">
+                    🎡 QUAY NGAY!
+                </button>
+                <button id="btn-close-wheel" onclick="closeWheelModal()" class="hidden btn-game w-full bg-emerald-500 text-white font-fun font-bold text-lg py-3 rounded-2xl border-2 border-emerald-700">
+                    Tiếp tục lượt sau
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: CHỌN MỤC TIÊU POWER-UP TẤN CÔNG -->
+    <div id="modal-target" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+        <div class="bg-white w-full max-w-sm rounded-3xl border-4 border-purple-500 shadow-2xl p-5 text-center">
+            <div id="target-icon" class="text-5xl mb-2">🍌</div>
+            <h3 id="target-title" class="text-2xl font-fun font-bold text-purple-800 mb-1">Chọn đội mục tiêu</h3>
+            <p id="target-desc" class="text-sm font-semibold text-slate-600 mb-4">Chọn 1 đội để áp dụng hiệu ứng!</p>
+            <div id="target-buttons" class="space-y-2 mb-4">
+                <!-- Rendered by JS -->
+            </div>
+            <button onclick="closeTargetModal()" class="btn-game w-full bg-slate-200 text-slate-700 font-bold py-2.5 rounded-2xl border-2 border-slate-400">
+                Hủy
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL 4: QUẢN LÝ & CHỈNH SỬA CÂU HỎI -->
+    <div id="modal-editor" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white w-full max-w-4xl max-h-[92vh] rounded-3xl border-4 border-blue-500 shadow-2xl flex flex-col overflow-hidden">
+            <div class="bg-blue-500 text-white p-4 flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-xl sm:text-2xl font-bold">📝 Quản lý câu hỏi (<span id="editor-count">0</span>/40)</h3>
+                    <p class="text-xs text-blue-100">Tự động lưu trên trình duyệt • Chọn nút tròn trước đáp án đúng</p>
+                </div>
+                <button onclick="closeQuestionEditor()" class="btn-game bg-white/20 hover:bg-white/30 text-white font-bold px-3 py-1.5 rounded-xl">✕ Đóng</button>
+            </div>
+            <div class="p-3 bg-blue-50 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="addNewQuestion()" class="btn-game bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-xl text-sm border border-emerald-700">+ Thêm câu hỏi</button>
+                    <button onclick="resetDefaultQuestions()" class="btn-game bg-amber-500 text-white font-bold px-3 py-1.5 rounded-xl text-sm border border-amber-700">↺ Khôi phục mẫu</button>
+                </div>
+                <div class="flex items-center gap-1.5 bg-white border-2 border-blue-300 rounded-xl px-2.5 py-1 shadow-sm">
+                    <span class="text-xs font-bold text-blue-800 mr-0.5">Số câu:</span>
+                    <button type="button" onclick="adjustEditorQuestionCount(-1)" class="w-7 h-7 bg-blue-100 hover:bg-blue-200 text-blue-900 font-bold rounded-lg border border-blue-300 flex items-center justify-center">−</button>
+                    <input id="editor-target-count" type="number" min="1" max="40" value="40" onchange="setEditorQuestionCount(this.value)"
+                        class="w-12 bg-slate-50 border border-blue-300 rounded-lg px-1 py-0.5 font-bold text-center text-sm text-blue-900 focus:outline-none">
+                    <span class="text-sm font-bold text-blue-700">/ 40</span>
+                    <button type="button" onclick="adjustEditorQuestionCount(1)" class="w-7 h-7 bg-blue-100 hover:bg-blue-200 text-blue-900 font-bold rounded-lg border border-blue-300 flex items-center justify-center">+</button>
+                </div>
+                <button onclick="saveQuestionsFromEditor()" class="btn-game bg-blue-600 text-white font-bold px-4 py-1.5 rounded-xl text-sm border border-blue-800">💾 Lưu tất cả</button>
+            </div>
+            <div id="editor-list" class="p-4 overflow-y-auto space-y-3 flex-1 bg-slate-50">
+                <!-- Rendered by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: XẾP HẠNG CUỐI GAME (RANKINGS) -->
+    <div id="modal-winner" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+        <div class="bg-gradient-to-b from-amber-300 to-yellow-500 w-full max-w-md rounded-3xl border-4 border-white shadow-2xl p-6 text-center">
+            <div class="text-7xl mb-2 animate-bounce">🏆</div>
+            <h2 class="text-3xl sm:text-4xl font-fun font-bold text-amber-900 mb-1">KẾT THÚC CUỘC ĐUA!</h2>
+            <p id="winner-name" class="text-2xl font-bold text-white drop-shadow mb-2">Đội 1</p>
+            <div id="winner-avatar" class="text-5xl mb-3">🥔</div>
+            <div id="winner-rankings" class="space-y-2 mb-5 text-left">
+                <!-- Bảng xếp hạng Nhất / Nhì / Ba / Thua luôn -->
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="restartSameSettings()" class="btn-game bg-emerald-600 text-white font-bold py-3 rounded-2xl border-2 border-emerald-800">🔄 Chơi lại</button>
+                <button onclick="backToSetup()" class="btn-game bg-white text-amber-800 font-bold py-3 rounded-2xl border-2 border-amber-600">⚙️ Về cài đặt</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 6: ĐỔ XÚC XẮC SAU KHI TRẢ LỜI ĐÚNG -->
+    <div id="modal-dice" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+        <div class="bg-white w-full max-w-sm rounded-3xl border-4 border-emerald-500 shadow-2xl p-6 text-center">
+            <h3 class="text-2xl font-fun font-bold text-emerald-700 mb-1">🎲 ĐỔ XÚC XẮC TIẾN BƯỚC</h3>
+            <p id="dice-team-desc" class="text-sm font-semibold text-slate-600 mb-4">Trả lời đúng! Hãy đổ xúc xắc để đi thêm.</p>
+            <div id="dice-display" class="w-28 h-28 mx-auto mb-4 rounded-3xl bg-amber-100 border-4 border-amber-500 flex items-center justify-center text-6xl shadow-inner select-none">
+                🎲
+            </div>
+            <p id="dice-result-text" class="min-h-[2rem] font-bold text-lg text-emerald-700 mb-4">Bấm nút để tung!</p>
+            <button id="btn-roll-dice" onclick="rollDiceNow()" class="btn-game w-full bg-gradient-to-r from-emerald-500 to-green-600 text-white font-fun font-bold text-xl py-3 rounded-2xl border-2 border-emerald-800">
+                🎲 TUNG XÚC XẮC!
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL 7: LỰA CHỌN KHI ĐÁP TRÚNG Ô POWER-UP -->
+    <div id="modal-power-choice" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+        <div class="bg-white w-full max-w-md rounded-3xl border-4 border-purple-500 shadow-2xl p-6 text-center">
+            <div class="text-6xl mb-2">⚡</div>
+            <h3 class="text-2xl font-fun font-bold text-purple-800 mb-1">Ô POWER-UP!</h3>
+            <p id="power-choice-desc" class="text-sm font-semibold text-slate-600 mb-5">Bạn muốn trả lời câu hỏi để nhận quà hay bỏ qua?</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button onclick="choosePowerUp(true)" class="btn-game bg-purple-600 text-white font-bold py-3 px-4 rounded-2xl border-2 border-purple-800">
+                    🎁 Trả lời để nhận quà
+                </button>
+                <button onclick="choosePowerUp(false)" class="btn-game bg-slate-200 text-slate-800 font-bold py-3 px-4 rounded-2xl border-2 border-slate-400">
+                    ⏭️ Bỏ qua (Không nhận)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST MESSAGE (Thay thế alert) -->
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white font-bold px-5 py-3 rounded-2xl shadow-2xl border-2 border-amber-400 text-center max-w-[90vw]">
+        Thông báo
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. DỮ LIỆU MẶC ĐỊNH & HẰNG SỐ
+        // ============================================================
+        const TRACK_LENGTH = 10; // Mỗi đội 10 câu (từ ô 0 xuất phát -> ô 10 đích)
+        const MAX_QUESTIONS = 40;
+
+        const TEAM_COLORS = [
+            { name: 'Đỏ', bg: 'bg-red-500', light: 'bg-red-100', border: 'border-red-600', text: 'text-red-700', hex: '#ef4444' },
+            { name: 'Xanh Dương', bg: 'bg-blue-500', light: 'bg-blue-100', border: 'border-blue-600', text: 'text-blue-700', hex: '#3b82f6' },
+            { name: 'Xanh Lá', bg: 'bg-emerald-500', light: 'bg-emerald-100', border: 'border-emerald-600', text: 'text-emerald-700', hex: '#10b981' },
+            { name: 'Tím', bg: 'bg-purple-500', light: 'bg-purple-100', border: 'border-purple-600', text: 'text-purple-700', hex: '#a855f7' }
+        ];
+
+        const SPUD_AVATARS = [
+            { emoji: '🏴‍☠️', label: 'Khoai Cướp Biển' },
+            { emoji: '🧙', label: 'Khoai Pháp Sư' },
+            { emoji: '🧜', label: 'Khoai Tiên Cá' },
+            { emoji: '🛡️', label: 'Khoai Viking' },
+            { emoji: '😎', label: 'Khoai Ngầu Lòi' },
+            { emoji: '🛟', label: 'Khoai Phao Bơi' }
+        ];
+
+        // Danh sách Power-Up (Có lợi cho mình hoặc có hại cho đội khác)
+        const AVATAR_BGS = [
+            { name: 'Vàng', class: 'bg-amber-400' },
+            { name: 'Đỏ', class: 'bg-red-500' },
+            { name: 'Xanh dương', class: 'bg-blue-500' },
+            { name: 'Xanh lá', class: 'bg-emerald-500' },
+            { name: 'Tím', class: 'bg-purple-500' },
+            { name: 'Hồng', class: 'bg-pink-500' },
+            { name: 'Cầu vồng', class: 'bg-gradient-to-tr from-pink-500 via-yellow-400 to-cyan-400' }
+        ];
+
+        const POWER_UPS = [
+            { id: 'boost', name: 'Tăng Tốc +2', icon: '🚀', type: 'self', desc: 'Tiến thêm 2 ô ngay lập tức!' },
+            { id: 'shield', name: 'Khiên Chắn', icon: '🛡️', type: 'self', desc: 'Miễn nhiễm 1 lần bị đối thủ chơi xấu hoặc dính phạt VQTT!' },
+            { id: 'banana', name: 'Vỏ Chuối', icon: '🍌', type: 'attack', desc: 'Làm 1 đội đối thủ trượt lùi 1 ô!' },
+            { id: 'redtrap', name: 'Bẫy Ô Đỏ', icon: '🔴', type: 'attack', desc: 'Đẩy 1 đội đối thủ rơi thẳng xuống Vòng Quay Tử Thần!' },
+            { id: 'swap', name: 'Tráo Vị Trí', icon: '🔄', type: 'attack', desc: 'Đổi vị trí với 1 đội khác trên đường đua!' },
+            { id: 'shuffle', name: 'Đảo Lộn Tất Cả', icon: '🌪️', type: 'global', desc: 'Xáo trộn vị trí tất cả các đội!' }
+        ];
+
+        // Các ô trên Vòng Quay Tử Thần (Wheel of Doom)
+        const WHEEL_SLICES = [
+            { label: 'Lùi 2 ô', color: '#ef4444', effect: 'back2' },
+            { label: 'Lùi 1 ô', color: '#f97316', effect: 'back1' },
+            { label: 'Mất 1 lượt', color: '#dc2626', effect: 'skip' },
+            { label: 'Về ô đầu!', color: '#7f1d1d', effect: 'reset' },
+            { label: 'Thoát nạn!', color: '#10b981', effect: 'safe' },
+            { label: 'Tặng +1 ô', color: '#3b82f6', effect: 'forward1' }
+        ];
+
+        // 40 câu hỏi mẫu (bạn có thể sửa trực tiếp trong nút "Quản lý câu hỏi")
+        function createDefaultQuestions() {
+            const sample = [
+                { q: 'Thủ đô của Việt Nam là gì?', options: ['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng', 'Huế'], correct: 0 },
+                { q: '5 x 6 bằng bao nhiêu?', options: ['25', '30', '35', '28'], correct: 1 },
+                { q: 'Hành tinh nào gần Mặt Trời nhất?', options: ['Sao Kim', 'Sao Hỏa', 'Sao Thủy', 'Trái Đất'], correct: 2 },
+                { q: 'Con vật nào được mệnh danh là "chúa sơn lâm"?', options: ['Gấu', 'Voi', 'Báo', 'Sư tử'], correct: 3 },
+                { q: 'Nước sôi ở nhiệt độ bao nhiêu độ C (ở áp suất thường)?', options: ['100°C', '90°C', '80°C', '120°C'], correct: 0 },
+                { q: 'Một tuần có bao nhiêu ngày?', options: ['6 ngày', '7 ngày', '8 ngày', '5 ngày'], correct: 1 },
+                { q: 'Màu nào được tạo ra khi trộn Xanh dương và Vàng?', options: ['Tím', 'Cam', 'Xanh lá', 'Nâu'], correct: 2 },
+                { q: 'Trong tiếng Anh, "Potato" nghĩa là gì?', options: ['Cà chua', 'Cà rốt', 'Hành tây', 'Khoai tây'], correct: 3 },
+                { q: 'Quốc gia nào có hình chữ S?', options: ['Việt Nam', 'Thái Lan', 'Nhật Bản', 'Hàn Quốc'], correct: 0 },
+                { q: '1 giờ có bao nhiêu phút?', options: ['50 phút', '60 phút', '100 phút', '45 phút'], correct: 1 }
+            ];
+            const list = [];
+            for (let i = 0; i < MAX_QUESTIONS; i++) {
+                if (i < sample.length) {
+                    list.push({ ...sample[i], options: [...sample[i].options] });
+                } else {
+                    list.push({
+                        q: `Ques ${i + 1}`,
+                        options: [`ans 1`, `ans 2`, `ans 3`, `ans 4`],
+                        correct: 0
+                    });
+                }
+            }
+            return list;
+        }
+
+        // ============================================================
+        // 2. TRẠNG THÁI TRÒ CHƠI (STATE)
+        // ============================================================
+        let soundEnabled = true;
+        let questions = loadQuestions();
+        let teamCount = 2;
+        let setupTeams = [
+            { name: 'Đội 1', avatar: SPUD_AVATARS[0].emoji, colorIdx: 0, bgClass: 'bg-red-500' },
+            { name: 'Đội 2', avatar: SPUD_AVATARS[1].emoji, colorIdx: 1, bgClass: 'bg-blue-500' },
+            { name: 'Đội 3', avatar: SPUD_AVATARS[2].emoji, colorIdx: 2, bgClass: 'bg-emerald-500' },
+            { name: 'Đội 4', avatar: SPUD_AVATARS[3].emoji, colorIdx: 3, bgClass: 'bg-purple-500' }
+        ];
+
+        let gameState = {
+            teams: [], // { id, name, avatar, colorIdx, pos, redTiles[], powerTiles[], inventory[], shield, skipNext }
+            currentTeamIdx: 0,
+            questionCursor: 0,
+            totalQuestions: 20, // Số đội x số câu mỗi đội
+            questionsPerTeam: 10,
+            animatingTeamId: null,
+            animType: '', // 'fall' | 'hop' | 'hop-back'
+            questionPool: [],
+            powerUpEnabled: true,
+            powerUpMode: 'quiz',
+            redTilesEnabled: true,
+            redTilesCount: 2,
+            activeQuestionContext: null, // { purpose: 'turn' | 'powerup', qObj }
+            pendingPowerUp: null, // { teamIdx, itemIdx, item }
+            diceTargetTeam: null
+        };
+
+        // ============================================================
+        // 3. ÂM THANH (TONE.JS)
+        // ============================================================
+        let synth = null;
+        function ensureAudio() {
+            if (!soundEnabled) return false;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                if (!synth) synth = new Tone.Synth().toDestination();
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+        function playSfx(type) {
+            if (!ensureAudio()) return;
+            try {
+                const now = Tone.now();
+                if (type === 'correct') {
+                    synth.triggerAttackRelease('C5', '0.1', now);
+                    synth.triggerAttackRelease('E5', '0.1', now + 0.1);
+                    synth.triggerAttackRelease('G5', '0.2', now + 0.2);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease('E3', '0.15', now);
+                    synth.triggerAttackRelease('C3', '0.25', now + 0.15);
+                } else if (type === 'power') {
+                    synth.triggerAttackRelease('A4', '0.08', now);
+                    synth.triggerAttackRelease('D5', '0.08', now + 0.08);
+                    synth.triggerAttackRelease('F#5', '0.15', now + 0.16);
+                } else if (type === 'danger') {
+                    synth.triggerAttackRelease('G3', '0.2', now);
+                    synth.triggerAttackRelease('F#3', '0.3', now + 0.18);
+                } else if (type === 'win') {
+                    ['C5', 'E5', 'G5', 'C6'].forEach((n, i) => synth.triggerAttackRelease(n, '0.18', now + i * 0.15));
+                } else if (type === 'tick') {
+                    synth.triggerAttackRelease('C6', '0.03', now);
+                }
+            } catch (e) {}
+        }
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+            showToast(soundEnabled ? 'Đã bật âm thanh' : 'Đã tắt âm thanh');
+        }
+
+        // ============================================================
+        // 4. LƯU & ĐỌC CÂU HỎI (LOCALSTORAGE)
+        // ============================================================
+        function loadQuestions() {
+            try {
+                const raw = localStorage.getItem('spud_game_questions_v1');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch (e) {}
+            return createDefaultQuestions();
+        }
+        function persistQuestions() {
+            try {
+                localStorage.setItem('spud_game_questions_v1', JSON.stringify(questions));
+            } catch (e) {}
+            document.getElementById('setup-q-count').textContent = questions.length;
+        }
+
+        // ============================================================
+        // 5. MÀN HÌNH CÀI ĐẶT (SETUP)
+        // ============================================================
+        function setTeamCount(n) {
+            teamCount = n;
+            document.querySelectorAll('.team-count-btn').forEach(btn => {
+                const val = Number(btn.getAttribute('data-team-btn'));
+                if (val === n) {
+                    btn.className = 'team-count-btn btn-game py-3 rounded-2xl font-bold text-lg border-2 border-amber-600 bg-amber-500 text-white';
+                } else {
+                    btn.className = 'team-count-btn btn-game py-3 rounded-2xl font-bold text-lg border-2 border-amber-600 bg-amber-100 text-amber-800';
+                }
+            });
+            updateQuestionCountInfo();
+            renderSetupTeams();
+        }
+
+        function updateQuestionCountInfo() {
+            const perTeam = Math.max(1, Math.min(20, Number(document.getElementById('opt-q-per-team')?.value) || 10));
+            gameState.questionsPerTeam = perTeam;
+            document.getElementById('team-question-info').textContent =
+                `${teamCount} đội • Mỗi đội ${perTeam} câu (Tổng cộng ${teamCount * perTeam} câu hỏi)`;
+        }
+
+        function adjustQuestionPerTeam(delta) {
+            const input = document.getElementById('opt-q-per-team');
+            if (!input) return;
+            const current = Number(input.value) || 10;
+            const next = Math.max(1, Math.min(20, current + delta));
+            input.value = next;
+            updateQuestionCountInfo();
+        }
+
+        function renderSetupTeams() {
+            const container = document.getElementById('teams-setup-list');
+            container.innerHTML = '';
+            for (let i = 0; i < teamCount; i++) {
+                const t = setupTeams[i];
+                const c = TEAM_COLORS[t.colorIdx];
+                const div = document.createElement('div');
+                div.className = `${c.light} border-2 ${c.border} rounded-2xl p-3 flex flex-wrap items-center gap-3`;
+                div.innerHTML = `
+                    <div class="w-11 h-11 rounded-xl ${t.bgClass || c.bg} text-white flex items-center justify-center text-2xl shadow">
+                        ${t.avatar}
+                    </div>
+                    <input type="text" value="${t.name}" onchange="setupTeams[${i}].name = this.value || 'Đội ${i + 1}'"
+                        class="flex-1 min-w-[120px] bg-white border ${c.border} rounded-xl px-3 py-1.5 font-bold ${c.text} focus:outline-none">
+                    <div class="flex flex-col gap-1.5 w-full sm:w-auto">
+                        <div class="flex gap-1">
+                            ${SPUD_AVATARS.map(av => `
+                                <button onclick="setupTeams[${i}].avatar='${av.emoji}'; renderSetupTeams();" title="${av.label}"
+                                    class="w-8 h-8 rounded-lg flex items-center justify-center text-lg border ${t.avatar === av.emoji ? 'bg-amber-300 border-amber-600 scale-110' : 'bg-white border-slate-300 opacity-70 hover:opacity-100'}">
+                                    ${av.emoji}
+                                </button>
+                            `).join('')}
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <span class="text-[11px] font-bold text-slate-600 mr-1">Nền:</span>
+                            ${AVATAR_BGS.map(bg => `
+                                <button onclick="setupTeams[${i}].bgClass='${bg.class}'; renderSetupTeams();" title="${bg.name}"
+                                    class="w-5 h-5 rounded-full ${bg.class} border-2 ${t.bgClass === bg.class ? 'border-slate-900 scale-125' : 'border-white opacity-80 hover:opacity-100'}"></button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+            }
+        }
+
+        function startGame() {
+            ensureAudio();
+            gameState.powerUpEnabled = document.getElementById('opt-powerup').checked;
+            gameState.powerUpMode = document.querySelector('input[name="powerup-mode"]:checked').value;
+            gameState.redTilesEnabled = document.getElementById('opt-redtiles').checked;
+            gameState.redTilesCount = Number(document.getElementById('opt-redcount').value);
+            gameState.currentTeamIdx = 0;
+            gameState.questionCursor = 0;
+            const perTeam = Math.max(1, Math.min(20, Number(document.getElementById('opt-q-per-team')?.value) || 10));
+            gameState.questionsPerTeam = perTeam;
+            gameState.totalQuestions = teamCount * perTeam;
+            gameState.questionPool = [...questions].sort(() => Math.random() - 0.5);
+
+            // Khởi tạo các đội với ô Đỏ và ô Power-Up ngẫu nhiên trên đường đua vô hạn
+            gameState.teams = [];
+            for (let i = 0; i < teamCount; i++) {
+                const avail = [];
+                for (let k = 1; k <= 35; k++) avail.push(k);
+                avail.sort(() => Math.random() - 0.5);
+                const redCount = gameState.redTilesCount * 3;
+                const redTiles = gameState.redTilesEnabled ? avail.slice(0, redCount) : [];
+                const powerTiles = gameState.powerUpEnabled ? avail.slice(redCount, redCount + 8) : [];
+                gameState.teams.push({
+                    id: i,
+                    name: setupTeams[i].name,
+                    avatar: setupTeams[i].avatar,
+                    colorIdx: setupTeams[i].colorIdx,
+                    bgClass: setupTeams[i].bgClass || TEAM_COLORS[setupTeams[i].colorIdx].bg,
+                    pos: 0,
+                    redTiles,
+                    powerTiles,
+                    inventory: [],
+                    shield: false,
+                    skipNext: false
+                });
+            }
+
+            document.getElementById('screen-setup').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            document.getElementById('btn-back-setup').classList.remove('hidden');
+            document.getElementById('game-log').innerHTML = '';
+            addLog(`🏁 Trò chơi bắt đầu! Tổng ${gameState.totalQuestions} câu hỏi, đích vô hạn!`);
+            renderGame();
+        }
+
+        function confirmBackToSetup() {
+            backToSetup();
+        }
+
+        function backToSetup() {
+            document.getElementById('modal-winner').classList.add('hidden');
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('screen-setup').classList.remove('hidden');
+            document.getElementById('btn-back-setup').classList.add('hidden');
+        }
+
+        function restartSameSettings() {
+            document.getElementById('modal-winner').classList.add('hidden');
+            startGame();
+        }
+
+        // ============================================================
+        // 6. HIỂN THỊ BÀN ĐUA & KHO ĐỒ
+        // ============================================================
+        function renderGame() {
+            const currentTeam = gameState.teams[gameState.currentTeamIdx];
+            const c = TEAM_COLORS[currentTeam.colorIdx];
+
+            // Header lượt chơi
+            const badge = document.getElementById('turn-badge');
+            badge.className = `w-12 h-12 rounded-2xl flex items-center justify-center text-3xl border-2 shadow-inner ${currentTeam.bgClass || c.bg} text-white ${c.border}`;
+            badge.textContent = currentTeam.avatar;
+
+            const nameEl = document.getElementById('turn-team-name');
+            nameEl.textContent = currentTeam.name + (currentTeam.shield ? ' 🛡️' : '');
+            nameEl.className = `text-xl sm:text-2xl font-bold leading-tight ${c.text}`;
+
+            const progEl = document.getElementById('question-progress');
+            if (progEl) {
+                progEl.textContent = `${gameState.questionCursor}/${gameState.totalQuestions} câu ♾️`;
+            }
+
+            // Đường đua vô hạn (hiển thị cửa sổ 11 ô quanh vị trí đội)
+            const tracksEl = document.getElementById('race-tracks');
+            tracksEl.innerHTML = '';
+
+            gameState.teams.forEach((team, idx) => {
+                const tc = TEAM_COLORS[team.colorIdx];
+                const isTurn = idx === gameState.currentTeamIdx;
+                const row = document.createElement('div');
+                row.className = `bg-white/95 rounded-3xl p-3 sm:p-4 shadow-lg border-4 transition-all ${isTurn ? `${tc.border} ring-4 ring-amber-300/70` : 'border-slate-200'}`;
+
+                const startStep = Math.max(0, team.pos - 3);
+                const endStep = startStep + 10;
+                let tilesHtml = '';
+                for (let step = startStep; step <= endStep; step++) {
+                    const isRed = team.redTiles.includes(step);
+                    const isPower = team.powerTiles.includes(step);
+                    const hasPlayer = team.pos === step;
+
+                    let tileClass = 'bg-amber-50 border-amber-300 text-amber-800';
+                    let tileLabel = step === 0 ? '🏁' : step;
+                    if (isRed) {
+                        tileClass = 'tile-red';
+                        tileLabel = '💀';
+                    } else if (isPower) {
+                        tileClass = 'tile-power';
+                        tileLabel = '⚡';
+                    }
+
+                    tilesHtml += `
+                        <div class="relative aspect-square min-w-[40px] flex-1 rounded-xl border-2 flex items-center justify-center font-bold text-xs sm:text-sm select-none ${tileClass}">
+                            <span>${tileLabel}</span>
+                            ${hasPlayer ? `
+                                <div class="absolute inset-0 flex items-center justify-center z-10 ${gameState.animatingTeamId === team.id ? (gameState.animType === 'fall' ? 'animate-fall-down' : (gameState.animType === 'hop-back' ? 'animate-hop-back' : 'animate-hop')) : (isTurn ? 'spud-active' : '')}">
+                                    <span class="w-8 h-8 sm:w-10 sm:h-10 rounded-full ${team.bgClass || tc.bg} flex items-center justify-center text-xl sm:text-2xl shadow-lg border-2 border-white">
+                                        ${team.avatar}
+                                    </span>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }
+
+                row.innerHTML = `
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white ${tc.bg}">${team.name}</span>
+                            ${team.shield ? '<span class="text-xs font-bold bg-sky-100 text-sky-700 px-2 py-0.5 rounded-full border border-sky-300">🛡️ Khiên</span>' : ''}
+                            ${team.skipNext ? '<span class="text-xs font-bold bg-red-100 text-red-700 px-2 py-0.5 rounded-full border border-red-300">⏸️ Mất lượt kế</span>' : ''}
+                        </div>
+                        <span class="text-xs font-bold text-slate-500">Ô ${team.pos} / ∞</span>
+                    </div>
+                    <div class="flex gap-1 sm:gap-1.5 overflow-x-auto pb-1">
+                        ${tilesHtml}
+                    </div>
+                `;
+                tracksEl.appendChild(row);
+            });
+
+            // Kho Power-Up
+            const invEl = document.getElementById('team-inventories');
+            invEl.innerHTML = '';
+            gameState.teams.forEach((team, idx) => {
+                const tc = TEAM_COLORS[team.colorIdx];
+                const isTurn = idx === gameState.currentTeamIdx;
+                const box = document.createElement('div');
+                box.className = `${tc.light} border-2 ${tc.border} rounded-2xl p-2.5`;
+
+                let itemsHtml = team.inventory.length === 0
+                    ? `<span class="text-xs italic text-slate-500">Chưa có vật phẩm</span>`
+                    : team.inventory.map((item, itemIdx) => `
+                        <button ${isTurn ? `onclick="usePowerUp(${idx}, ${itemIdx})"` : 'disabled'}
+                            title="${item.desc}"
+                            class="btn-game text-xs font-bold px-2.5 py-1.5 rounded-xl border-2 flex items-center gap-1 ${isTurn ? 'bg-white border-purple-500 text-purple-800 hover:bg-purple-50 cursor-pointer' : 'bg-white/60 border-slate-300 text-slate-500 cursor-not-allowed'}">
+                            <span>${item.icon}</span> <span>${item.name}</span>
+                        </button>
+                    `).join('');
+
+                box.innerHTML = `
+                    <div class="text-xs font-bold ${tc.text} mb-1.5">${team.avatar} ${team.name}</div>
+                    <div class="flex flex-wrap gap-1.5">${itemsHtml}</div>
+                `;
+                invEl.appendChild(box);
+            });
+        }
+
+        // ============================================================
+        // 7. LƯỢT CHƠI & HỎI ĐÁP
+        // ============================================================
+        function getNextQuestion() {
+            if (gameState.questionPool.length === 0) {
+                gameState.questionPool = [...questions].sort(() => Math.random() - 0.5);
+            }
+            const q = gameState.questionPool[gameState.questionCursor % gameState.questionPool.length];
+            gameState.questionCursor++;
+            return q;
+        }
+
+        function takeTurnAction() {
+            const team = gameState.teams[gameState.currentTeamIdx];
+            if (team.skipNext) {
+                team.skipNext = false;
+                playSfx('danger');
+                showToast(`${team.name} bị mất lượt này!`);
+                addLog(`⏸️ ${team.name} bị mất lượt do Vòng quay Tử thần.`);
+                nextTurn();
+                return;
+            }
+            openQuestionModal('turn');
+        }
+
+        function openQuestionModal(purpose) {
+            const team = gameState.teams[gameState.currentTeamIdx];
+            const qObj = getNextQuestion();
+            gameState.activeQuestionContext = { purpose, qObj };
+
+            document.getElementById('q-modal-badge').textContent = purpose === 'powerup' ? '⚡' : '❓';
+            document.getElementById('q-modal-subtitle').textContent = purpose === 'powerup'
+                ? 'Câu hỏi thưởng Power-Up!'
+                : 'Câu hỏi lượt chơi (+1 ô nếu đúng)';
+            document.getElementById('q-modal-title').textContent = `${team.avatar} ${team.name}`;
+            document.getElementById('q-modal-index').textContent = `Câu ${gameState.questionCursor}`;
+            document.getElementById('q-text').textContent = qObj.q;
+
+            for (let i = 0; i < 4; i++) {
+                document.getElementById(`ans-text-${i}`).textContent = qObj.options[i];
+                const btn = document.getElementById(`ans-btn-${i}`);
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'ring-4', 'ring-emerald-500', 'ring-red-500');
+            }
+            document.getElementById('q-feedback').classList.add('hidden');
+            document.getElementById('modal-question').classList.remove('hidden');
+        }
+
+        function submitAnswer(chosenIdx) {
+            const ctx = gameState.activeQuestionContext;
+            if (!ctx) return;
+            const team = gameState.teams[gameState.currentTeamIdx];
+            const isCorrect = chosenIdx === ctx.qObj.correct;
+
+            for (let i = 0; i < 4; i++) {
+                const btn = document.getElementById(`ans-btn-${i}`);
+                btn.disabled = true;
+                if (i === ctx.qObj.correct) {
+                    btn.classList.add('ring-4', 'ring-emerald-500');
+                } else if (i === chosenIdx && !isCorrect) {
+                    btn.classList.add('ring-4', 'ring-red-500');
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            }
+
+            const fb = document.getElementById('q-feedback');
+            fb.classList.remove('hidden');
+
+            if (isCorrect) {
+                playSfx('correct');
+                if (ctx.purpose === 'powerup') {
+                    fb.className = 'mt-4 p-3 rounded-2xl text-center font-bold text-lg bg-purple-100 text-purple-800 border-2 border-purple-400';
+                    const item = giveRandomPowerUp(team);
+                    fb.textContent = `🎉 Chính xác! Bạn nhận được ${item.icon} ${item.name}!`;
+                    setTimeout(() => {
+                        document.getElementById('modal-question').classList.add('hidden');
+                        nextTurn();
+                    }, 1100);
+                } else {
+                    fb.className = 'mt-4 p-3 rounded-2xl text-center font-bold text-lg bg-emerald-100 text-emerald-800 border-2 border-emerald-400';
+                    fb.textContent = `🎉 Chính xác! Hãy đổ xúc xắc để tiến bước!`;
+                    setTimeout(() => {
+                        document.getElementById('modal-question').classList.add('hidden');
+                        openDiceModal(team);
+                    }, 900);
+                }
+            } else {
+                playSfx('wrong');
+                fb.className = 'mt-4 p-3 rounded-2xl text-center font-bold text-lg bg-red-100 text-red-800 border-2 border-red-400';
+                if (ctx.purpose === 'powerup') {
+                    fb.textContent = `😢 Chưa đúng rồi! Lỡ mất Power-Up.`;
+                    addLog(`❌ ${team.name} trả lời sai câu Power-Up.`);
+                    setTimeout(() => {
+                        document.getElementById('modal-question').classList.add('hidden');
+                        nextTurn();
+                    }, 1100);
+                } else {
+                    fb.textContent = `😢 Sai rồi! Rớt xuống Vòng Quay Tử Thần!`;
+                    addLog(`❌ ${team.name} trả lời sai → Vòng Quay Tử Thần!`);
+                    setTimeout(() => {
+                        document.getElementById('modal-question').classList.add('hidden');
+                        triggerTeamAnimation(team, 'fall', () => openWheelModal(team));
+                    }, 900);
+                }
+            }
+        }
+
+        function triggerTeamAnimation(team, type, callback) {
+            gameState.animatingTeamId = team.id;
+            gameState.animType = type;
+            renderGame();
+            setTimeout(() => {
+                gameState.animatingTeamId = null;
+                gameState.animType = '';
+                renderGame();
+                if (callback) callback();
+            }, type === 'fall' ? 850 : 550);
+        }
+
+        function showPowerEffectOverlay(icon) {
+            const el = document.createElement('div');
+            el.className = 'fixed inset-0 pointer-events-none z-[70] flex items-center justify-center text-8xl animate-power-burst';
+            el.textContent = icon;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 900);
+        }
+
+        function openDiceModal(team) {
+            gameState.diceTargetTeam = team;
+            document.getElementById('dice-team-desc').textContent = `${team.avatar} ${team.name} trả lời đúng! Đổ xúc xắc để tiến thêm.`;
+            document.getElementById('dice-display').textContent = '🎲';
+            document.getElementById('dice-result-text').textContent = 'Bấm nút để tung!';
+            document.getElementById('btn-roll-dice').disabled = false;
+            document.getElementById('modal-dice').classList.remove('hidden');
+        }
+
+        function rollDiceNow() {
+            const btn = document.getElementById('btn-roll-dice');
+            btn.disabled = true;
+            const faces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+            let ticks = 0;
+            const timer = setInterval(() => {
+                const r = Math.floor(Math.random() * 6);
+                document.getElementById('dice-display').textContent = faces[r];
+                playSfx('tick');
+                ticks++;
+                if (ticks >= 10) {
+                    clearInterval(timer);
+                    const roll = r + 1;
+                    document.getElementById('dice-result-text').textContent = `Trúng số ${roll}! Tiến lên +${roll} ô!`;
+                    addLog(`🎲 ${gameState.diceTargetTeam.name} đổ xúc xắc được ${roll} điểm!`);
+                    setTimeout(() => {
+                        document.getElementById('modal-dice').classList.add('hidden');
+                        moveTeam(gameState.diceTargetTeam, roll);
+                    }, 850);
+                }
+            }, 70);
+        }
+
+        function moveTeam(team, delta) {
+            if (delta === 0) {
+                nextTurn();
+                return;
+            }
+            const stepDir = delta > 0 ? 1 : -1;
+            let remaining = Math.abs(delta);
+
+            function stepOnce() {
+                if (remaining <= 0) {
+                    // Đã nhảy hết số ô -> kiểm tra ô Đỏ hoặc Power-Up tại ô dừng chân
+                    if (team.redTiles.includes(team.pos)) {
+                        playSfx('danger');
+                        addLog(`💀 ${team.name} đáp trúng Ô ĐỎ tại ô ${team.pos}!`);
+                        triggerTeamAnimation(team, 'fall', () => openWheelModal(team));
+                        return;
+                    }
+
+                    if (team.powerTiles.includes(team.pos)) {
+                        team.powerTiles = team.powerTiles.filter(p => p !== team.pos);
+                        if (gameState.powerUpMode === 'free') {
+                            const item = giveRandomPowerUp(team);
+                            showPowerEffectOverlay(item.icon);
+                            showToast(`⚡ ${team.name} nhận ngay ${item.icon} ${item.name}!`);
+                            nextTurn();
+                            return;
+                        }
+                        document.getElementById('power-choice-desc').textContent =
+                            `${team.avatar} ${team.name} vừa rơi vào Ô Power-Up! Trả lời câu hỏi để nhận quà hay bỏ qua?`;
+                        document.getElementById('modal-power-choice').classList.remove('hidden');
+                        return;
+                    }
+
+                    nextTurn();
+                    return;
+                }
+
+                // Di chuyển từng ô một
+                const nextPos = Math.max(0, team.pos + stepDir);
+                if (nextPos === team.pos && stepDir < 0) {
+                    remaining = 0;
+                    stepOnce();
+                    return;
+                }
+                team.pos = nextPos;
+                remaining--;
+
+                // Đảm bảo luôn có ô Đỏ / Power-Up mới phía trước khi đi xa
+                if (gameState.redTilesEnabled && team.redTiles.filter(p => p > team.pos).length < 2) {
+                    team.redTiles.push(team.pos + 3 + Math.floor(Math.random() * 6));
+                }
+                if (gameState.powerUpEnabled && team.powerTiles.filter(p => p > team.pos).length < 2) {
+                    team.powerTiles.push(team.pos + 2 + Math.floor(Math.random() * 5));
+                }
+
+                playSfx('tick');
+                triggerTeamAnimation(team, stepDir > 0 ? 'hop' : 'hop-back', () => {
+                    stepOnce();
+                });
+            }
+
+            stepOnce();
+        }
+
+        function choosePowerUp(wantsQuiz) {
+            document.getElementById('modal-power-choice').classList.add('hidden');
+            const team = gameState.teams[gameState.currentTeamIdx];
+            if (!wantsQuiz) {
+                addLog(`⏭️ ${team.name} chọn bỏ qua câu hỏi Ô Power-Up.`);
+                nextTurn();
+            } else {
+                openQuestionModal('powerup');
+            }
+        }
+
+        function giveRandomPowerUp(team) {
+            playSfx('power');
+            const item = POWER_UPS[Math.floor(Math.random() * POWER_UPS.length)];
+            team.inventory.push(item);
+            addLog(`⚡ ${team.name} nhận được vật phẩm: ${item.icon} ${item.name}`);
+            return item;
+        }
+
+        function nextTurn() {
+            if (gameState.questionCursor >= gameState.totalQuestions) {
+                showFinalRankings();
+                return;
+            }
+            gameState.currentTeamIdx = (gameState.currentTeamIdx + 1) % gameState.teams.length;
+            renderGame();
+        }
+
+        function showFinalRankings() {
+            playSfx('win');
+            const sorted = [...gameState.teams].sort((a, b) => b.pos - a.pos);
+            const winner = sorted[0];
+            document.getElementById('winner-name').textContent = `${winner.name} chiến thắng! (Ô ${winner.pos})`;
+            document.getElementById('winner-avatar').textContent = winner.avatar;
+
+            const rankEl = document.getElementById('winner-rankings');
+            const rankLabels = ['🥇 Hạng Nhất', '🥈 Hạng Nhì', '🥉 Hạng Ba', '💀 Thua luôn'];
+            rankEl.innerHTML = sorted.map((t, i) => {
+                const label = (i === sorted.length - 1 && sorted.length > 1)
+                    ? '💀 Thua luôn'
+                    : (rankLabels[i] || `Hạng ${i + 1}`);
+                return `
+                    <div class="bg-white/90 rounded-2xl px-4 py-2.5 flex items-center justify-between border-2 border-amber-600 shadow">
+                        <div class="flex items-center gap-2 font-bold text-slate-800">
+                            <span class="text-sm">${label}</span>
+                            <span class="text-xl">${t.avatar}</span>
+                            <span>${t.name}</span>
+                        </div>
+                        <span class="font-bold text-amber-700">Ô ${t.pos}</span>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('modal-winner').classList.remove('hidden');
+        }
+
+        // ============================================================
+        // 8. SỬ DỤNG POWER-UP (ĐỦ 6 VẬT PHẨM)
+        // ============================================================
+        function usePowerUp(teamIdx, itemIdx) {
+            const team = gameState.teams[teamIdx];
+            if (!team) return;
+            const item = team.inventory[itemIdx];
+            if (!item) return;
+
+            if (item.type === 'self') {
+                team.inventory.splice(itemIdx, 1);
+                showPowerEffectOverlay(item.icon);
+                playSfx('power');
+                if (item.id === 'boost') {
+                    showToast(`${team.name} dùng 🚀 Tăng Tốc +2 ô!`);
+                    addLog(`🚀 ${team.name} dùng Tăng Tốc +2 ô!`);
+                    // Nhảy tiến 2 ô nhưng vẫn giữ nguyên lượt
+                    stepAnimateTeam(team, 2, () => renderGame());
+                } else if (item.id === 'shield') {
+                    team.shield = true;
+                    showToast(`${team.name} đã bật 🛡️ Khiên Chắn!`);
+                    addLog(`🛡️ ${team.name} bật Khiên Chắn bảo vệ!`);
+                    renderGame();
+                }
+                return;
+            }
+
+            if (item.type === 'global') {
+                team.inventory.splice(itemIdx, 1);
+                showPowerEffectOverlay(item.icon);
+                playSfx('power');
+                const positions = gameState.teams.map(t => t.pos).sort(() => Math.random() - 0.5);
+                gameState.teams.forEach((t, i) => { t.pos = positions[i]; });
+                showToast(`🌪️ ${team.name} ĐẢO LỘN VỊ TRÍ TẤT CẢ CÁC ĐỘI!`);
+                addLog(`🌪️ ${team.name} dùng Đảo Lộn Tất Cả!`);
+                triggerTeamAnimation(team, 'hop', () => renderGame());
+                return;
+            }
+
+            if (item.type === 'attack') {
+                const opponents = gameState.teams.filter((_, i) => i !== teamIdx);
+                if (opponents.length === 0) {
+                    team.inventory.splice(itemIdx, 1);
+                    showToast('Chỉ có 1 đội nên bạn tự động tiến +1 ô!');
+                    stepAnimateTeam(team, 1, () => renderGame());
+                    return;
+                }
+                gameState.pendingPowerUp = { teamIdx, itemIdx, item };
+                document.getElementById('target-icon').textContent = item.icon;
+                document.getElementById('target-title').textContent = item.name;
+                document.getElementById('target-desc').textContent = item.desc;
+                const btns = document.getElementById('target-buttons');
+                btns.innerHTML = opponents.map(op => {
+                    const tc = TEAM_COLORS[op.colorIdx];
+                    return `
+                        <button onclick="applyAttackPowerUp(${op.id})" class="btn-game w-full ${tc.bg} text-white font-bold py-3 px-4 rounded-2xl border-2 ${tc.border} flex items-center justify-between">
+                            <span>${op.avatar} ${op.name}</span>
+                            <span class="text-xs bg-white/25 px-2 py-0.5 rounded-full">Ô ${op.pos}</span>
+                        </button>
+                    `;
+                }).join('');
+                document.getElementById('modal-target').classList.remove('hidden');
+            }
+        }
+
+        function stepAnimateTeam(team, delta, onDone) {
+            if (!delta) {
+                if (onDone) onDone();
+                return;
+            }
+            const stepDir = delta > 0 ? 1 : -1;
+            let remaining = Math.abs(delta);
+            function nextStep() {
+                if (remaining <= 0) {
+                    renderGame();
+                    if (onDone) onDone();
+                    return;
+                }
+                const nextPos = Math.max(0, team.pos + stepDir);
+                if (nextPos === team.pos && stepDir < 0) {
+                    remaining = 0;
+                    nextStep();
+                    return;
+                }
+                team.pos = nextPos;
+                remaining--;
+                playSfx('tick');
+                triggerTeamAnimation(team, stepDir > 0 ? 'hop' : 'hop-back', nextStep);
+            }
+            nextStep();
+        }
+
+        function applyAttackPowerUp(targetTeamId) {
+            const p = gameState.pendingPowerUp;
+            if (!p) return;
+            const attacker = gameState.teams[p.teamIdx];
+            const target = gameState.teams.find(t => t.id === targetTeamId);
+            if (!attacker || !target) return;
+
+            attacker.inventory.splice(p.itemIdx, 1);
+            closeTargetModal();
+            showPowerEffectOverlay(p.item.icon);
+
+            if (target.shield) {
+                target.shield = false;
+                playSfx('power');
+                showToast(`🛡️ ${target.name} đã chặn đòn ${p.item.name} bằng Khiên!`);
+                addLog(`🛡️ ${target.name} chặn đứng ${p.item.icon} ${p.item.name} của ${attacker.name}!`);
+                renderGame();
+                return;
+            }
+
+            playSfx('danger');
+            if (p.item.id === 'banana') {
+                showToast(`🍌 ${target.name} trượt vỏ chuối, lùi 1 ô!`);
+                addLog(`🍌 ${attacker.name} ném vỏ chuối làm ${target.name} lùi 1 ô.`);
+                stepAnimateTeam(target, -1, () => renderGame());
+                return;
+            } else if (p.item.id === 'redtrap') {
+                showToast(`🔴 ${attacker.name} đẩy ${target.name} rơi thẳng xuống Vòng Quay Tử Thần!`);
+                addLog(`🔴 ${attacker.name} dùng Bẫy Ô Đỏ đẩy ${target.name} vào Vòng Quay Tử Thần!`);
+                triggerTeamAnimation(target, 'fall', () => openWheelModal(target, true));
+                return;
+            } else if (p.item.id === 'swap') {
+                const tmp = attacker.pos;
+                attacker.pos = target.pos;
+                target.pos = tmp;
+                showToast(`🔄 ${attacker.name} tráo vị trí với ${target.name}!`);
+                addLog(`🔄 ${attacker.name} tráo vị trí với ${target.name}.`);
+                triggerTeamAnimation(attacker, 'hop', () => renderGame());
+                return;
+            }
+            renderGame();
+        }
+
+        function closeTargetModal() {
+            gameState.pendingPowerUp = null;
+            document.getElementById('modal-target').classList.add('hidden');
+        }
+
+        // ============================================================
+        // 9. VÒNG QUAY TỬ THẦN (CANVAS WHEEL)
+        // ============================================================
+        let wheelAngle = 0;
+        let isSpinning = false;
+        let wheelTargetTeam = null;
+        let wheelPendingMove = 0;
+        let wheelKeepCurrentTurn = false;
+        function openWheelModal(team, keepTurn = false) {
+            wheelTargetTeam = team;
+            wheelKeepCurrentTurn = keepTurn;
+            document.getElementById('wheel-team-desc').textContent = `${team.avatar} ${team.name} đã đáp trúng Ô ĐỎ!`;
+            document.getElementById('wheel-result-text').textContent = 'Sẵn sàng quay số phận...';
+            document.getElementById('btn-spin-wheel').classList.remove('hidden');
+            document.getElementById('btn-spin-wheel').disabled = false;
+            document.getElementById('btn-close-wheel').classList.add('hidden');
+            drawWheel(wheelAngle);
+            document.getElementById('modal-wheel').classList.remove('hidden');
+        }
+
+        function drawWheel(angle) {
+            const canvas = document.getElementById('wheel-canvas');
+            const ctx = canvas.getContext('2d');
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const r = cx - 4;
+            const arc = (2 * Math.PI) / WHEEL_SLICES.length;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            WHEEL_SLICES.forEach((slice, i) => {
+                const start = angle + i * arc;
+                ctx.beginPath();
+                ctx.fillStyle = slice.color;
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, r, start, start + arc);
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(start + arc / 2);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 14px Inter, sans-serif';
+                ctx.fillText(slice.label, r - 14, 5);
+                ctx.restore();
+            });
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 18, 0, 2 * Math.PI);
+            ctx.fillStyle = '#fbbf24';
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+
+        function spinWheel() {
+            if (isSpinning) return;
+            isSpinning = true;
+            document.getElementById('btn-spin-wheel').disabled = true;
+
+            const spinAmount = Math.PI * 10 + Math.random() * Math.PI * 6;
+            const startAngle = wheelAngle;
+            const duration = 2600;
+            const startTime = performance.now();
+
+            function frame(now) {
+                const progress = Math.min(1, (now - startTime) / duration);
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                wheelAngle = startAngle + spinAmount * easeOut;
+                drawWheel(wheelAngle);
+
+                if (progress < 1) {
+                    requestAnimationFrame(frame);
+                } else {
+                    isSpinning = false;
+                    // Tính ô trúng tại đỉnh (góc -PI/2)
+                    const arc = (2 * Math.PI) / WHEEL_SLICES.length;
+                    const normalized = ((-Math.PI / 2 - wheelAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+                    const idx = Math.floor(normalized / arc) % WHEEL_SLICES.length;
+                    applyWheelEffect(WHEEL_SLICES[idx]);
+                }
+            }
+            requestAnimationFrame(frame);
+        }
+
+        function applyWheelEffect(slice) {
+            const team = wheelTargetTeam;
+            wheelPendingMove = 0;
+            const isBadEffect = ['back2', 'back1', 'skip', 'reset'].includes(slice.effect);
+
+            // Nếu đội có Khiên Chắn và quay trúng ô phạt thì Khiên tự động đỡ!
+            if (isBadEffect && team.shield) {
+                team.shield = false;
+                playSfx('power');
+                const msg = `🛡️ Khiên Chắn đã đỡ được hình phạt "${slice.label}" cho ${team.name}!`;
+                addLog(msg);
+                document.getElementById('wheel-result-text').textContent = msg;
+                document.getElementById('btn-spin-wheel').classList.add('hidden');
+                document.getElementById('btn-close-wheel').classList.remove('hidden');
+                renderGame();
+                return;
+            }
+
+            let msg = `Kết quả: ${slice.label}!`;
+            if (slice.effect === 'back2') {
+                wheelPendingMove = -2;
+                msg += ` ${team.name} lùi 2 ô.`;
+                playSfx('wrong');
+            } else if (slice.effect === 'back1') {
+                wheelPendingMove = -1;
+                msg += ` ${team.name} lùi 1 ô.`;
+                playSfx('wrong');
+            } else if (slice.effect === 'skip') {
+                team.skipNext = true;
+                msg += ` ${team.name} mất lượt kế tiếp!`;
+                playSfx('wrong');
+            } else if (slice.effect === 'reset') {
+                team.pos = 0;
+                msg += ` Ôi không! Về vạch xuất phát!`;
+                playSfx('wrong');
+            } else if (slice.effect === 'safe') {
+                msg += ` May quá, không sao cả!`;
+                playSfx('correct');
+            } else if (slice.effect === 'forward1') {
+                wheelPendingMove = 1;
+                msg += ` Quá hên, tiến +1 ô!`;
+                playSfx('correct');
+            }
+
+            addLog(`🎡 ${team.name} quay trúng: ${slice.label}`);
+            document.getElementById('wheel-result-text').textContent = msg;
+            document.getElementById('btn-spin-wheel').classList.add('hidden');
+            document.getElementById('btn-close-wheel').classList.remove('hidden');
+            renderGame();
+        }
+
+        function closeWheelModal() {
+            document.getElementById('modal-wheel').classList.add('hidden');
+            const team = wheelTargetTeam;
+            const move = wheelPendingMove;
+            const keepTurn = wheelKeepCurrentTurn;
+            wheelPendingMove = 0;
+            wheelKeepCurrentTurn = false;
+            if (keepTurn) {
+                if (team && move !== 0) {
+                    stepAnimateTeam(team, move, () => renderGame());
+                } else {
+                    renderGame();
+                }
+                return;
+            }
+            if (team && move !== 0) {
+                moveTeam(team, move);
+            } else {
+                nextTurn();
+            }
+        }
+
+        // ============================================================
+        // 10. QUẢN LÝ & SỬA CÂU HỎI (EDITOR)
+        // ============================================================
+        let tempQuestions = [];
+
+        function openQuestionEditor() {
+            tempQuestions = questions.map(q => ({ q: q.q, options: [...q.options], correct: q.correct }));
+            renderEditorList();
+            document.getElementById('modal-editor').classList.remove('hidden');
+        }
+
+        function closeQuestionEditor() {
+            document.getElementById('modal-editor').classList.add('hidden');
+        }
+
+        function renderEditorList() {
+            document.getElementById('editor-count').textContent = tempQuestions.length;
+            const targetInput = document.getElementById('editor-target-count');
+            if (targetInput) targetInput.value = tempQuestions.length;
+            const list = document.getElementById('editor-list');
+            list.innerHTML = '';
+
+            tempQuestions.forEach((item, idx) => {
+                const card = document.createElement('div');
+                card.className = 'bg-white border-2 border-slate-200 rounded-2xl p-3 space-y-2 shadow-sm';
+                card.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="bg-blue-100 text-blue-800 font-bold text-xs px-2.5 py-1 rounded-lg whitespace-nowrap">Câu ${idx + 1}</span>
+                        <input type="text" value="${item.q.replace(/"/g, '&quot;')}" oninput="tempQuestions[${idx}].q=this.value"
+                            placeholder="Nhập câu hỏi..." class="flex-1 border border-slate-300 rounded-xl px-3 py-1.5 font-bold text-sm">
+                        <button onclick="removeQuestion(${idx})" class="text-red-500 hover:bg-red-50 px-2 py-1 rounded-lg font-bold text-sm" title="Xóa câu này">🗑️</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                        <div class="flex items-center gap-1.5">
+                            <input type="radio" name="corr-${idx}" ${item.correct === 0 ? 'checked' : ''} onchange="tempQuestions[${idx}].correct=0" class="accent-emerald-600">
+                            <span class="font-bold text-amber-600 w-4">A.</span>
+                            <input type="text" value="${item.options[0].replace(/"/g, '&quot;')}" oninput="tempQuestions[${idx}].options[0]=this.value" class="flex-1 border border-slate-300 rounded-lg px-2 py-1">
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <input type="radio" name="corr-${idx}" ${item.correct === 2 ? 'checked' : ''} onchange="tempQuestions[${idx}].correct=2" class="accent-emerald-600">
+                            <span class="font-bold text-emerald-600 w-4">C.</span>
+                            <input type="text" value="${item.options[2].replace(/"/g, '&quot;')}" oninput="tempQuestions[${idx}].options[2]=this.value" class="flex-1 border border-slate-300 rounded-lg px-2 py-1">
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <input type="radio" name="corr-${idx}" ${item.correct === 1 ? 'checked' : ''} onchange="tempQuestions[${idx}].correct=1" class="accent-emerald-600">
+                            <span class="font-bold text-sky-600 w-4">B.</span>
+                            <input type="text" value="${item.options[1].replace(/"/g, '&quot;')}" oninput="tempQuestions[${idx}].options[1]=this.value" class="flex-1 border border-slate-300 rounded-lg px-2 py-1">
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <input type="radio" name="corr-${idx}" ${item.correct === 3 ? 'checked' : ''} onchange="tempQuestions[${idx}].correct=3" class="accent-emerald-600">
+                            <span class="font-bold text-rose-600 w-4">D.</span>
+                            <input type="text" value="${item.options[3].replace(/"/g, '&quot;')}" oninput="tempQuestions[${idx}].options[3]=this.value" class="flex-1 border border-slate-300 rounded-lg px-2 py-1">
+                        </div>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function addNewQuestion() {
+            if (tempQuestions.length >= MAX_QUESTIONS) {
+                showToast(`Đã đạt tối đa ${MAX_QUESTIONS} câu hỏi!`);
+                return;
+            }
+            tempQuestions.push({
+                q: `Ques ${tempQuestions.length + 1}`,
+                options: ['ans 1', 'ans 2', 'ans 3', 'ans 4'],
+                correct: 0
+            });
+            renderEditorList();
+        }
+
+        function removeQuestion(idx) {
+            if (tempQuestions.length <= 1) {
+                showToast('Cần ít nhất 1 câu hỏi!');
+                return;
+            }
+            tempQuestions.splice(idx, 1);
+            renderEditorList();
+        }
+
+        function adjustEditorQuestionCount(delta) {
+            setEditorQuestionCount(tempQuestions.length + delta);
+        }
+
+        function setEditorQuestionCount(val) {
+            const target = Math.max(1, Math.min(MAX_QUESTIONS, Number(val) || 1));
+            if (target > tempQuestions.length) {
+                while (tempQuestions.length < target) {
+                    tempQuestions.push({
+                        q: `Ques ${tempQuestions.length + 1}`,
+                        options: ['ans 1', 'ans 2', 'ans 3', 'ans 4'],
+                        correct: 0
+                    });
+                }
+            } else if (target < tempQuestions.length) {
+                tempQuestions.length = target;
+            }
+            renderEditorList();
+        }
+
+        function resetDefaultQuestions() {
+            tempQuestions = createDefaultQuestions();
+            renderEditorList();
+            showToast('Đã khôi phục 40 câu mẫu (bấm Lưu để áp dụng)');
+        }
+
+        function saveQuestionsFromEditor() {
+            questions = tempQuestions.map(q => ({
+                q: q.q.trim() || 'Câu hỏi trống',
+                options: q.options.map((o, i) => o.trim() || `ans ${i + 1}`),
+                correct: q.correct
+            }));
+            persistQuestions();
+            gameState.questionPool = [...questions];
+            closeQuestionEditor();
+            showToast(`Đã lưu ${questions.length} câu hỏi thành công!`);
+        }
+
+        // ============================================================
+        // 11. TIỆN ÍCH (LOG & TOAST)
+        // ============================================================
+        function addLog(text) {
+            const log = document.getElementById('game-log');
+            const p = document.createElement('p');
+            p.className = 'bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 text-slate-700 font-medium';
+            p.textContent = text;
+            log.prepend(p);
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+
+        // Khởi tạo giao diện ban đầu
+        window.onload = function () {
+            document.getElementById('setup-q-count').textContent = questions.length;
+            setTeamCount(2);
+        };
+    </script>
+</body>
+</html>
